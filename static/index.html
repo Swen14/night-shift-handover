@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night shift handover</title>
+<style>
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #0d1117; color: #e6edf3; }
+  main { max-width: 1240px; margin: 0 auto; padding: 24px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  h2 { font-size: 17px; margin: 32px 0 8px; }
+  .muted { color: #8b949e; }
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 16px; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 12px 14px; }
+  .card b { display: block; font-size: 22px; }
+  table { width: 100%; border-collapse: collapse; background: #161b22; border: 1px solid #30363d; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #21262d; }
+  th { color: #8b949e; font-weight: 600; }
+  .tag { padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+  .unplanned { background: #5a1d1d; color: #ffa198; }
+  .planned { background: #1f3a29; color: #7ee787; }
+  .legend span { display: inline-block; margin-right: 14px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: middle; }
+  #mapWrap { position: relative; overflow-x: auto; background: #161b22; border: 1px solid #30363d; padding: 8px; }
+  #tip { position: fixed; pointer-events: none; background: #000; border: 1px solid #30363d;
+         padding: 4px 8px; border-radius: 4px; font-size: 12px; display: none; }
+  label { margin-left: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Night shift handover</h1>
+  <div class="muted">What happened on the network, 2026-12-07 00:00 to 2026-12-09 00:00 UTC. All times are UTC.</div>
+
+  <div class="cards" id="cards"></div>
+
+  <h2>Incidents</h2>
+  <div class="muted">2+ down intervals in a row (avail_sec = 0). Overlapping incidents on one site count as one.
+    Planned = fully inside an approved maintenance window.
+    <label><input type="checkbox" id="onlyUnplanned"> Only unplanned</label></div>
+  <table><thead><tr><th>Site</th><th>Start</th><th>End</th><th>Minutes</th><th>Cells</th><th>Type</th><th>Ticket</th></tr></thead>
+    <tbody id="incidents"></tbody></table>
+
+  <h2>Sleeping-cell suspects</h2>
+  <div class="muted">Available, but carried almost nothing at a time when the same cell had real traffic at the same time on day 1.</div>
+  <table><thead><tr><th>Cell</th><th>From</th><th>To</th><th>Availability</th><th>Traffic now</th>
+    <th>Same time day 1</th><th>Users now</th><th>Users day 1</th></tr></thead>
+    <tbody id="sleeping"></tbody></table>
+
+  <h2>Map of all cells over time</h2>
+  <div class="legend muted">
+    <span><i style="background:#2ea043"></i>up</span><span><i style="background:#d29922"></i>partly up</span>
+    <span><i style="background:#f85149"></i>down</span><span><i style="background:#a371f7"></i>sleeping</span>
+    <span><i style="background:#484f58"></i>missing row</span><span><i style="background:#000"></i>decommissioned</span>
+    One row per cell (grouped by cluster), one column per 5 minutes. White line = start of day 2. Hover for details.
+  </div>
+  <div id="mapWrap"><canvas id="map"></canvas></div>
+  <div id="tip"></div>
+</main>
+
+<script>
+const COLORS = { u: "#2ea043", p: "#d29922", d: "#f85149", s: "#a371f7", m: "#484f58", x: "#000000" };
+const NAMES = { u: "up", p: "partly up", d: "down", s: "sleeping", m: "missing row", x: "decommissioned" };
+const PX = 2;                                   // size of one square on the map
+
+const time = ts => new Date(ts * 1000).toISOString().slice(5, 16).replace("T", " ");
+const get = url => fetch(url).then(r => r.json());
+
+async function load() {
+  const [summary, incidents, sleeping, grid] = await Promise.all(
+    ["/api/summary", "/api/incidents", "/api/sleeping", "/api/grid"].map(get));
+  showCards(summary);
+  showIncidents(incidents);
+  showSleeping(sleeping);
+  drawMap(grid);
+}
+
+function showCards(s) {
+  const cards = [["Clean readings", s.clean_readings.toLocaleString()], ["Total traffic", s.total_gb.toLocaleString() + " GB"],
+    ["Unplanned incidents", `${s.unplanned} <small class="muted">(+${s.planned} planned)</small>`],
+    ["Mean PRB", s.mean_prb.toFixed(2) + " %"], ["Sleeping cells", s.sleeping.length]];
+  document.getElementById("cards").innerHTML =
+    cards.map(([label, value]) => `<div class="card"><span class="muted">${label}</span><b>${value}</b></div>`).join("");
+}
+
+function showIncidents(rows) {
+  const box = document.getElementById("onlyUnplanned");
+  const render = () => {
+    document.getElementById("incidents").innerHTML = rows
+      .filter(r => !box.checked || r.kind === "unplanned")
+      .map(r => `<tr><td>${r.site_id}</td><td>${time(r.start_ts)}</td><td>${time(r.end_ts)}</td>
+        <td>${(r.end_ts - r.start_ts) / 60}</td><td>${r.cells.replaceAll(",", ", ")}</td>
+        <td><span class="tag ${r.kind}">${r.kind}</span></td><td>${r.ticket || ""}</td></tr>`).join("");
+  };
+  box.onchange = render;
+  render();
+}
+
+function showSleeping(rows) {
+  document.getElementById("sleeping").innerHTML = rows.map(r => `<tr><td>${r.cell_id}</td>
+    <td>${time(r.start_ts)}</td><td>${time(r.end_ts)}</td><td>${Math.round(r.avg_avail_sec / 3)} %</td>
+    <td>${r.gb_today.toFixed(2)} GB</td><td>${r.gb_day1.toFixed(2)} GB</td>
+    <td>${r.users_today.toFixed(1)}</td><td>${r.users_day1.toFixed(1)}</td></tr>`).join("");
+}
+
+function drawMap(grid) {
+  const canvas = document.getElementById("map");
+  const slots = grid.cells[0].states.length;
+  canvas.width = slots * PX;
+  canvas.height = grid.cells.length * PX;
+  const ctx = canvas.getContext("2d");
+  grid.cells.forEach((cell, row) => {
+    for (let i = 0; i < slots; i++) {
+      ctx.fillStyle = COLORS[cell.states[i]];
+      ctx.fillRect(i * PX, row * PX, PX, PX);
+    }
+  });
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect((slots / 2) * PX, 0, 1, canvas.height);      // start of day 2
+
+  const tip = document.getElementById("tip");
+  canvas.onmousemove = e => {
+    const box = canvas.getBoundingClientRect();
+    const i = Math.floor((e.clientX - box.left) / PX), row = Math.floor((e.clientY - box.top) / PX);
+    const cell = grid.cells[row];
+    if (!cell || i < 0 || i >= slots) return (tip.style.display = "none");
+    tip.innerHTML = `${cell.id} · ${cell.vendor} · ${cell.cluster}<br>${time(grid.first_ts + i * grid.step)} · ${NAMES[cell.states[i]]}`;
+    Object.assign(tip.style, { display: "block", left: e.clientX + 12 + "px", top: e.clientY + 12 + "px" });
+  };
+  canvas.onmouseleave = () => (tip.style.display = "none");
+}
+
+load();
+</script>
+</body>
+</html>

@@ -7,3 +7,4 @@ __pycache__/
 output/
 # Your data files: made from your roll number, never commit them
 data/*.csv
+.claude/
