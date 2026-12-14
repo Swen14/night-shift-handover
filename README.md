@@ -18,9 +18,11 @@ This project shows what happened on a 480-cell mobile network over 48 hours. It 
 
 ![Map of cells over time](docs/map.png)
 
-**Click any cell** (in a table or on the map) **to see its traffic.** The chart shows day 2 (cyan) against the same time of day on day 1 (dashed), with the cell's state on each day underneath. Here MH5670-2 drops to zero while it is fully available, at a time when it is normally busy. A link like `/#cell=MH5670-2` opens a cell's chart directly.
+**Click any cell** (in a table or on the map) **to see its traffic.** The chart shows day 2 (solid line) against the same time of day on day 1 (dashed), with the cell's state on each day underneath. Here MH5670-2 drops to zero while it is fully available, at a time when it is normally busy. A link like `/#cell=MH5670-2` opens a cell's chart directly.
 
 ![Cell traffic chart](docs/chart.png)
+
+**Colours:** every colour is a CSS variable in one block at the top of `static/index.html`. The map and the chart read the same variables, so changing the look means editing only that block.
 
 **How the page works:** one `view` object holds everything you can change on the map (which cells, day, vendor, cluster, selected cell). Every control changes `view` and calls `redraw()`. The chart reads one cell's readings from `/api/cell/<id>` and draws two SVG lines.
 

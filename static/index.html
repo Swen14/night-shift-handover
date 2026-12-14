@@ -4,19 +4,25 @@
 <meta charset="utf-8">
 <title>Night shift handover</title>
 <style>
+  /* Every colour lives here. A different look = different values in this block. */
   :root {
-    --bg: #05070d; --panel: rgba(13, 22, 38, 0.72); --line: rgba(0, 229, 255, 0.18);
-    --text: #d8e6f3; --muted: #6b7f99; --cyan: #00e5ff; --red: #ff3d6e; --green: #22f5a8;
-    --violet: #b26bff; --amber: #ffb547;
+    --bg: #f6f1e7; --panel: #fffcf5; --surface: #fffcf5; --modal: #fffcf5;      /* cream */
+    --text: #2b2620; --muted: #857a68; --line: #e6dccb; --row-line: #efe8db;
+    --accent: #1e40af; --on-accent: #fffcf5; --hover: #f9f4ea;                   /* navy */
+    --glow: transparent;                        /* a colour here makes headings and numbers glow */
+    --grid: transparent;                        /* a colour here draws background grid lines */
+    --brackets: 0;                              /* corner brackets on panels, 0 = hidden */
+    --radius: 10px;
+    --red: #c8102e; --green: #15803d; --violet: #7c3aed; --amber: #c27803;
+    --cell-up: #e7dcc6; --cell-missing: #fbf8f1; --cell-decom: #57534e;         /* map colours */
     --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0; color: var(--text); font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
     background:
-      radial-gradient(ellipse at top, rgba(0, 229, 255, 0.10), transparent 60%),
-      linear-gradient(rgba(0, 229, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px,
-      linear-gradient(90deg, rgba(0, 229, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px,
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 40px 40px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 40px 40px,
       var(--bg);
     min-height: 100vh;
   }
@@ -25,21 +31,19 @@
   /* Header */
   header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
            border-bottom: 1px solid var(--line); padding-bottom: 16px; }
-  .eyebrow { font: 12px var(--mono); letter-spacing: 0.25em; color: var(--cyan); text-transform: uppercase; }
+  .eyebrow { font: 12px var(--mono); letter-spacing: 0.25em; color: var(--accent); text-transform: uppercase; }
   h1 { margin: 4px 0 2px; font-size: 30px; letter-spacing: 0.04em; text-transform: uppercase;
-       text-shadow: 0 0 18px rgba(0, 229, 255, 0.45); }
+       text-shadow: 0 0 18px var(--glow); }
   .muted { color: var(--muted); }
   .status { font: 12px var(--mono); color: var(--green); white-space: nowrap; }
   .status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-                    margin-right: 8px; background: var(--green); box-shadow: 0 0 10px var(--green);
-                    animation: pulse 1.6s infinite; }
+                    margin-right: 8px; background: var(--green); animation: pulse 1.6s infinite; }
   @keyframes pulse { 50% { opacity: 0.3; } }
 
   /* Panels */
-  .panel { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
-           backdrop-filter: blur(6px); box-shadow: 0 0 30px rgba(0, 229, 255, 0.05) inset; }
+  .panel { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
   .panel::before, .panel::after { content: ""; position: absolute; width: 14px; height: 14px;
-           border: 2px solid var(--cyan); opacity: 0.8; }
+           border: 2px solid var(--accent); opacity: var(--brackets); }
   .panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
   .panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
 
@@ -47,32 +51,32 @@
   .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 22px; }
   .card { padding: 14px 16px; }
   .card span { font: 11px var(--mono); letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
-  .card b { display: block; margin-top: 6px; font: 600 26px var(--mono); color: var(--cyan);
-            text-shadow: 0 0 14px currentColor; }
+  .card b { display: block; margin-top: 6px; font: 600 26px var(--mono); color: var(--accent);
+            text-shadow: 0 0 14px var(--glow); }
   .card small { font-size: 12px; color: var(--muted); text-shadow: none; }
   .card.alert b { color: var(--red); }
   .card.sleep b { color: var(--violet); }
 
   /* Sections */
   h2 { margin: 38px 0 6px; font: 600 14px var(--mono); letter-spacing: 0.2em; text-transform: uppercase; }
-  h2 em { font-style: normal; color: var(--cyan); margin-right: 10px; }
+  h2 em { font-style: normal; color: var(--accent); margin-right: 10px; }
   .hint { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
 
   /* Tables */
   table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid rgba(0, 229, 255, 0.07); }
+  th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--row-line); }
   th { font: 11px var(--mono); letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
   td { font-family: var(--mono); font-size: 13px; }
-  tbody tr:hover { background: rgba(0, 229, 255, 0.06); }
+  tbody tr:hover { background: var(--hover); }
   .tag { padding: 2px 10px; border-radius: 3px; font-size: 11px; letter-spacing: 0.1em;
          text-transform: uppercase; border: 1px solid currentColor; }
-  .unplanned { color: var(--red); box-shadow: 0 0 8px rgba(255, 61, 110, 0.35); }
+  .unplanned { color: var(--red); }
   .planned { color: var(--green); }
   .zero { color: var(--red); }
   label { margin-left: 14px; color: var(--text); cursor: pointer; }
-  input[type=checkbox] { accent-color: var(--cyan); }
-  a.cell { color: var(--cyan); cursor: pointer; text-decoration: none; border-bottom: 1px dashed rgba(0, 229, 255, 0.4); }
-  a.cell:hover { text-shadow: 0 0 8px var(--cyan); }
+  input[type=checkbox] { accent-color: var(--accent); }
+  a.cell { color: var(--accent); cursor: pointer; text-decoration: none; border-bottom: 1px dashed var(--accent); }
+  a.cell:hover { text-shadow: 0 0 8px var(--glow); }
 
   /* Map controls */
   .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
@@ -80,27 +84,27 @@
   .toggle { display: inline-flex; }
   button, select, input[type=search] {
     font: 12px var(--mono); letter-spacing: 0.05em; padding: 6px 12px; color: var(--text);
-    background: rgba(5, 7, 13, 0.8); border: 1px solid var(--line); border-radius: 0; }
+    background: var(--surface); border: 1px solid var(--line); border-radius: 0; }
   button { cursor: pointer; color: var(--muted); }
-  button.on { color: var(--bg); background: var(--cyan); border-color: var(--cyan);
-              box-shadow: 0 0 12px rgba(0, 229, 255, 0.5); }
+  button.on { color: var(--on-accent); background: var(--accent); border-color: var(--accent);
+              box-shadow: 0 0 12px var(--glow); }
   input[type=search] { width: 190px; }
-  input[type=search]:focus, select:focus { outline: none; border-color: var(--cyan); }
+  input[type=search]:focus, select:focus { outline: none; border-color: var(--accent); }
   .legend { font: 12px var(--mono); color: var(--muted); margin-bottom: 10px; }
   .legend span { display: inline-block; margin-right: 16px; }
   .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; }
   #mapWrap { padding: 14px; }
   #map { display: block; cursor: pointer; }
   #tip { position: fixed; pointer-events: none; display: none; padding: 6px 10px; font: 12px var(--mono);
-         background: rgba(5, 7, 13, 0.95); border: 1px solid var(--cyan); border-radius: 4px;
-         box-shadow: 0 0 14px rgba(0, 229, 255, 0.4); z-index: 20; }
+         color: var(--text); background: var(--surface); border: 1px solid var(--accent); border-radius: 4px;
+         box-shadow: 0 0 14px var(--glow); z-index: 20; }
 
   /* Cell chart pop-up */
   #modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-           background: rgba(0, 0, 0, 0.65); z-index: 10; }
+           background: rgba(0, 0, 0, 0.55); z-index: 10; }
   #modal.open { display: flex; }
-  .modal-box { width: min(980px, 94vw); padding: 20px 24px; background: #08101c; }
-  .modal-box h3 { margin: 0; font: 600 20px var(--mono); color: var(--cyan); text-shadow: 0 0 12px var(--cyan); }
+  .modal-box { width: min(980px, 94vw); padding: 20px 24px; background: var(--modal); }
+  .modal-box h3 { margin: 0; font: 600 20px var(--mono); color: var(--accent); text-shadow: 0 0 12px var(--glow); }
   #close { position: absolute; top: 14px; right: 14px; }
   #chart { display: block; width: 100%; margin-top: 10px; }
   #chart text { font: 11px var(--mono); fill: var(--muted); }
@@ -156,16 +160,17 @@
     <button id="close">✕ Close</button>
     <h3 id="modalTitle"></h3>
     <div class="hint" id="modalInfo"></div>
-    <div class="legend"><span><i style="background:var(--cyan)"></i>day 2 traffic</span>
-      <span><i style="background:#6b7f99"></i>day 1, same time of day</span>
+    <div class="legend"><span><i style="background:var(--accent)"></i>day 2 traffic</span>
+      <span><i style="background:var(--muted)"></i>day 1, same time of day</span>
       <span>strips below: state on day 1 and day 2</span></div>
     <svg id="chart" viewBox="0 0 900 320"></svg>
   </div>
 </div>
 
 <script>
-// Healthy cells are dim so that problems stand out.
-const COLORS = { u: "#0b3b3f", p: "#ffb547", d: "#ff3d6e", s: "#b26bff", m: "#1a2233", x: "#000000" };
+// Colours come from the CSS variables at the top, so the page and the map always match.
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let COLORS;                                     // map colour per state, read in load()
 const NAMES = { u: "up", p: "partly up", d: "down", s: "sleeping", m: "missing row", x: "decommissioned" };
 const LABEL_W = 92, AXIS_H = 34;                // room on the map for cell names and the time axis
 const DAY = 288;                                // 5-minute intervals in one day
@@ -183,6 +188,8 @@ async function load() {
   const [summary, incidents, sleeping, gridData] = await Promise.all(
     ["/api/summary", "/api/incidents", "/api/sleeping", "/api/grid"].map(get));
   grid = gridData;
+  COLORS = { u: css("--cell-up"), p: css("--amber"), d: css("--red"), s: css("--violet"),
+             m: css("--cell-missing"), x: css("--cell-decom") };
   problemIds = new Set([...incidents.flatMap(r => r.cells.split(",")), ...sleeping.map(r => r.cell_id),
                         ...grid.cells.filter(c => c.states.includes("x")).map(c => c.id)]);
   showCards(summary);
@@ -226,7 +233,7 @@ function showSleeping(rows) {
 
 function setupControls() {
   document.getElementById("legend").innerHTML = Object.keys(NAMES).map(k =>
-    `<span><i style="background:${COLORS[k]};box-shadow:0 0 6px ${COLORS[k]}"></i>${NAMES[k]}</span>`).join("");
+    `<span><i style="background:${COLORS[k]}"></i>${NAMES[k]}</span>`).join("");
   document.getElementById("problemsBtn").textContent = `Cells with problems (${problemIds.size})`;
 
   // Button groups: "cells" and "day".
@@ -288,7 +295,7 @@ function drawMap(cells, from, to) {
   ctx.font = "11px Consolas, monospace";
   ctx.textBaseline = "middle";
   if (!cells.length) {
-    ctx.fillStyle = "#6b7f99";
+    ctx.fillStyle = css("--muted");
     ctx.fillText("No cells match these filters.", LABEL_W, AXIS_H + 8);
   }
 
@@ -300,11 +307,11 @@ function drawMap(cells, from, to) {
       ctx.fillRect(LABEL_W + (i - from) * colW, y, colW + 0.5, rowH > 2 ? rowH - 3 : rowH);
     }
     if (rowH > 2) {
-      ctx.fillStyle = cell.id === view.selected ? "#00e5ff" : "#d8e6f3";
+      ctx.fillStyle = cell.id === view.selected ? css("--accent") : css("--text");
       ctx.fillText(cell.id, 6, y + rowH / 2 - 1);
     }
     if (cell.id === view.selected) {                      // outline the selected cell
-      ctx.strokeStyle = "#00e5ff";
+      ctx.strokeStyle = css("--accent");
       ctx.strokeRect(1, y - 1, width - 2, Math.max(rowH, 4));
     }
   });
@@ -313,12 +320,12 @@ function drawMap(cells, from, to) {
   const tick = slots > DAY ? 36 : 12;
   for (let i = from; i < to; i += tick) {
     const x = LABEL_W + (i - from) * colW;
-    ctx.fillStyle = "rgba(0, 229, 255, 0.12)";
+    ctx.fillStyle = css("--line");
     ctx.fillRect(x, AXIS_H - 4, 1, height);
-    ctx.fillStyle = "#6b7f99";
+    ctx.fillStyle = css("--muted");
     ctx.fillText(time(grid.first_ts + i * grid.step).slice(6), x + 4, AXIS_H - 11);
   }
-  ctx.fillStyle = "#00e5ff";
+  ctx.fillStyle = css("--accent");
   if (from === 0) ctx.fillText("DAY 1 · 12-07", LABEL_W + 4, 8);
   if (to === 2 * DAY) {
     const day2 = LABEL_W + (DAY - from) * colW;
@@ -371,7 +378,7 @@ async function openCell(id) {
   let axis = `<text x="0" y="${T + 8}">${Math.round(max)} MB</text><text x="0" y="${H - B}">0</text>`;
   for (let i = 0; i < DAY; i += 36) axis += `<text x="${x(i)}" y="${H - 6}">${String(i / 12).padStart(2, "0")}:00</text>`;
 
-  document.getElementById("chart").innerHTML = axis + line(day1, "#6b7f99", true) + line(day2, "#00e5ff", false) +
+  document.getElementById("chart").innerHTML = axis + line(day1, css("--muted"), true) + line(day2, css("--accent"), false) +
     strip(0, H - B + 12, "day 1") + strip(DAY, H - B + 28, "day 2");
   document.getElementById("modalTitle").textContent = id;
   document.getElementById("modalInfo").textContent =
