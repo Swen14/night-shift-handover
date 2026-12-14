@@ -14,9 +14,15 @@ This project shows what happened on a 480-cell mobile network over 48 hours. It 
 
 ![Sleeping-cell suspects](docs/sleeping.png)
 
-**Map of cells over time.** One row per cell, read left to right through the 48 hours. By default it shows only the 54 cells that had a problem: red is down, purple is sleeping, black is decommissioned. A toggle shows all 480 cells, and hovering shows the cell, vendor, cluster, time and state.
+**Map of cells over time.** One row per cell, read left to right through the 48 hours. By default it shows only the 54 cells that had a problem: red is down, purple is sleeping, black is decommissioned. You can switch to all 480 cells, zoom to Day 1 or Day 2, filter by vendor or cluster, or search for a cell. Hovering shows details.
 
 ![Map of cells over time](docs/map.png)
+
+**Click any cell** (in a table or on the map) **to see its traffic.** The chart shows day 2 (cyan) against the same time of day on day 1 (dashed), with the cell's state on each day underneath. Here MH5670-2 drops to zero while it is fully available, at a time when it is normally busy. A link like `/#cell=MH5670-2` opens a cell's chart directly.
+
+![Cell traffic chart](docs/chart.png)
+
+**How the page works:** one `view` object holds everything you can change on the map (which cells, day, vendor, cluster, selected cell). Every control changes `view` and calls `redraw()`. The chart reads one cell's readings from `/api/cell/<id>` and draws two SVG lines.
 
 ## How to run
 

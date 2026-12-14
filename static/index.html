@@ -68,25 +68,42 @@
          text-transform: uppercase; border: 1px solid currentColor; }
   .unplanned { color: var(--red); box-shadow: 0 0 8px rgba(255, 61, 110, 0.35); }
   .planned { color: var(--green); }
+  .zero { color: var(--red); }
   label { margin-left: 14px; color: var(--text); cursor: pointer; }
   input[type=checkbox] { accent-color: var(--cyan); }
-  .zero { color: var(--red); }
+  a.cell { color: var(--cyan); cursor: pointer; text-decoration: none; border-bottom: 1px dashed rgba(0, 229, 255, 0.4); }
+  a.cell:hover { text-shadow: 0 0 8px var(--cyan); }
 
-  /* Map */
-  .maptools { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
-  .toggle button { font: 12px var(--mono); letter-spacing: 0.08em; padding: 6px 12px; cursor: pointer;
-                   color: var(--muted); background: transparent; border: 1px solid var(--line); }
-  .toggle button.on { color: var(--bg); background: var(--cyan); border-color: var(--cyan);
-                      box-shadow: 0 0 12px rgba(0, 229, 255, 0.5); }
-  .legend { font: 12px var(--mono); color: var(--muted); }
+  /* Map controls */
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .controls .spacer { flex: 1; }
+  .toggle { display: inline-flex; }
+  button, select, input[type=search] {
+    font: 12px var(--mono); letter-spacing: 0.05em; padding: 6px 12px; color: var(--text);
+    background: rgba(5, 7, 13, 0.8); border: 1px solid var(--line); border-radius: 0; }
+  button { cursor: pointer; color: var(--muted); }
+  button.on { color: var(--bg); background: var(--cyan); border-color: var(--cyan);
+              box-shadow: 0 0 12px rgba(0, 229, 255, 0.5); }
+  input[type=search] { width: 190px; }
+  input[type=search]:focus, select:focus { outline: none; border-color: var(--cyan); }
+  .legend { font: 12px var(--mono); color: var(--muted); margin-bottom: 10px; }
   .legend span { display: inline-block; margin-right: 16px; }
-  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px;
-              border-radius: 2px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; }
   #mapWrap { padding: 14px; }
-  #map { display: block; cursor: crosshair; }
+  #map { display: block; cursor: pointer; }
   #tip { position: fixed; pointer-events: none; display: none; padding: 6px 10px; font: 12px var(--mono);
          background: rgba(5, 7, 13, 0.95); border: 1px solid var(--cyan); border-radius: 4px;
-         box-shadow: 0 0 14px rgba(0, 229, 255, 0.4); }
+         box-shadow: 0 0 14px rgba(0, 229, 255, 0.4); z-index: 20; }
+
+  /* Cell chart pop-up */
+  #modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+           background: rgba(0, 0, 0, 0.65); z-index: 10; }
+  #modal.open { display: flex; }
+  .modal-box { width: min(980px, 94vw); padding: 20px 24px; background: #08101c; }
+  .modal-box h3 { margin: 0; font: 600 20px var(--mono); color: var(--cyan); text-shadow: 0 0 12px var(--cyan); }
+  #close { position: absolute; top: 14px; right: 14px; }
+  #chart { display: block; width: 100%; margin-top: 10px; }
+  #chart text { font: 11px var(--mono); fill: var(--muted); }
 </style>
 </head>
 <body>
@@ -95,7 +112,7 @@
     <div>
       <div class="eyebrow">Network Operations Centre // Shift Report</div>
       <h1>Night shift handover</h1>
-      <div class="muted">480 cells · 2026-12-07 00:00 → 2026-12-09 00:00 UTC · all times UTC</div>
+      <div class="muted">480 cells · 2026-12-07 00:00 → 2026-12-09 00:00 UTC · all times UTC · click any cell for its traffic</div>
     </div>
     <div class="status">PIPELINE COMPLETE</div>
   </header>
@@ -115,34 +132,65 @@
     <th>Same time day 1</th><th>Users now</th><th>Users day 1</th></tr></thead><tbody id="sleeping"></tbody></table></div>
 
   <h2 id="map-section"><em>03</em>Map of cells over time</h2>
-  <div class="hint">Each row is one cell, read left to right through the 48 hours. Hover for details.</div>
-  <div class="maptools">
-    <div class="legend" id="legend"></div>
-    <div class="toggle">
-      <button id="showProblems" class="on">Cells with problems</button><button id="showAll">All 480 cells</button>
+  <div class="hint">Each row is one cell, read left to right through time. Hover for details, click a row for its traffic chart.</div>
+  <div class="controls">
+    <div class="toggle" data-key="cells">
+      <button data-value="problems" class="on" id="problemsBtn">Cells with problems</button><button data-value="all">All 480 cells</button>
     </div>
+    <div class="toggle" data-key="day">
+      <button data-value="both" class="on">48 h</button><button data-value="1">Day 1</button><button data-value="2">Day 2</button>
+    </div>
+    <select id="vendor"><option value="">All vendors</option></select>
+    <select id="cluster"><option value="">All clusters</option></select>
+    <span class="spacer"></span>
+    <input type="search" id="search" list="cellIds" placeholder="🔍 Find a cell ID">
+    <datalist id="cellIds"></datalist>
   </div>
+  <div class="legend" id="legend"></div>
   <div class="panel" id="mapWrap"><canvas id="map"></canvas></div>
   <div id="tip"></div>
 </main>
+
+<div id="modal">
+  <div class="panel modal-box">
+    <button id="close">✕ Close</button>
+    <h3 id="modalTitle"></h3>
+    <div class="hint" id="modalInfo"></div>
+    <div class="legend"><span><i style="background:var(--cyan)"></i>day 2 traffic</span>
+      <span><i style="background:#6b7f99"></i>day 1, same time of day</span>
+      <span>strips below: state on day 1 and day 2</span></div>
+    <svg id="chart" viewBox="0 0 900 320"></svg>
+  </div>
+</div>
 
 <script>
 // Healthy cells are dim so that problems stand out.
 const COLORS = { u: "#0b3b3f", p: "#ffb547", d: "#ff3d6e", s: "#b26bff", m: "#1a2233", x: "#000000" };
 const NAMES = { u: "up", p: "partly up", d: "down", s: "sleeping", m: "missing row", x: "decommissioned" };
 const LABEL_W = 92, AXIS_H = 34;                // room on the map for cell names and the time axis
+const DAY = 288;                                // 5-minute intervals in one day
+
+// Everything the user can change on the map lives here. Every control
+// changes `view` and calls redraw(): that is the whole pattern.
+const view = { cells: "problems", day: "both", vendor: "", cluster: "", selected: null };
+let grid, problemIds;                           // filled once by load()
 
 const time = ts => new Date(ts * 1000).toISOString().slice(5, 16).replace("T", " ");
 const get = url => fetch(url).then(r => r.json());
+const cellLink = id => `<a class="cell" data-cell="${id}">${id}</a>`;
 
 async function load() {
-  const [summary, incidents, sleeping, grid] = await Promise.all(
+  const [summary, incidents, sleeping, gridData] = await Promise.all(
     ["/api/summary", "/api/incidents", "/api/sleeping", "/api/grid"].map(get));
+  grid = gridData;
+  problemIds = new Set([...incidents.flatMap(r => r.cells.split(",")), ...sleeping.map(r => r.cell_id),
+                        ...grid.cells.filter(c => c.states.includes("x")).map(c => c.id)]);
   showCards(summary);
   showIncidents(incidents);
   showSleeping(sleeping);
-  showLegend();
-  setupMap(grid, incidents, sleeping);
+  setupControls();
+  redraw();
+  if (location.hash.startsWith("#cell=")) openCell(location.hash.slice(6));   // shareable link to one cell
 }
 
 function showCards(s) {
@@ -162,7 +210,7 @@ function showIncidents(rows) {
     document.getElementById("incidents").innerHTML = rows
       .filter(r => !box.checked || r.kind === "unplanned")
       .map(r => `<tr><td>${r.site_id}</td><td>${time(r.start_ts)}</td><td>${time(r.end_ts)}</td>
-        <td>${(r.end_ts - r.start_ts) / 60}</td><td>${r.cells.replaceAll(",", ", ")}</td>
+        <td>${(r.end_ts - r.start_ts) / 60}</td><td>${r.cells.split(",").map(cellLink).join(", ")}</td>
         <td><span class="tag ${r.kind}">${r.kind}</span></td><td>${r.ticket || "—"}</td></tr>`).join("");
   };
   box.onchange = render;
@@ -170,39 +218,66 @@ function showIncidents(rows) {
 }
 
 function showSleeping(rows) {
-  document.getElementById("sleeping").innerHTML = rows.map(r => `<tr><td>${r.cell_id}</td>
+  document.getElementById("sleeping").innerHTML = rows.map(r => `<tr><td>${cellLink(r.cell_id)}</td>
     <td>${time(r.start_ts)}</td><td>${time(r.end_ts)}</td><td>${Math.round(r.avg_avail_sec / 3)}%</td>
     <td class="zero">${r.gb_today.toFixed(2)} GB</td><td>${r.gb_day1.toFixed(2)} GB</td>
     <td class="zero">${r.users_today.toFixed(1)}</td><td>${r.users_day1.toFixed(1)}</td></tr>`).join("");
 }
 
-function showLegend() {
+function setupControls() {
   document.getElementById("legend").innerHTML = Object.keys(NAMES).map(k =>
     `<span><i style="background:${COLORS[k]};box-shadow:0 0 6px ${COLORS[k]}"></i>${NAMES[k]}</span>`).join("");
-}
+  document.getElementById("problemsBtn").textContent = `Cells with problems (${problemIds.size})`;
 
-// The map starts with only the cells that had a problem, so it is easy to read.
-function setupMap(grid, incidents, sleeping) {
-  const flagged = new Set([...incidents.flatMap(r => r.cells.split(",")), ...sleeping.map(r => r.cell_id)]);
-  const problems = grid.cells.filter(c => flagged.has(c.id) || c.states.includes("x"));
-  const views = { showProblems: problems, showAll: grid.cells };
-  document.getElementById("showProblems").textContent = `Cells with problems (${problems.length})`;
-  for (const id in views) {
-    document.getElementById(id).onclick = () => {
-      document.querySelectorAll(".toggle button").forEach(b => b.classList.toggle("on", b.id === id));
-      drawMap(grid, views[id]);
-    };
+  // Button groups: "cells" and "day".
+  document.querySelectorAll(".toggle").forEach(group => {
+    group.querySelectorAll("button").forEach(btn => btn.onclick = () => {
+      group.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn));
+      view[group.dataset.key] = btn.dataset.value;
+      redraw();
+    });
+  });
+
+  // Dropdowns: vendor and cluster.
+  for (const key of ["vendor", "cluster"]) {
+    const select = document.getElementById(key);
+    [...new Set(grid.cells.map(c => c[key]))].sort()
+      .forEach(v => select.insertAdjacentHTML("beforeend", `<option>${v}</option>`));
+    select.onchange = () => { view[key] = select.value; redraw(); };
   }
-  drawMap(grid, problems);
+
+  // Search: pick a cell id and its chart opens.
+  document.getElementById("cellIds").innerHTML = grid.cells.map(c => `<option value="${c.id}">`).join("");
+  document.getElementById("search").onchange = e => {
+    if (grid.cells.some(c => c.id === e.target.value)) openCell(e.target.value);
+  };
+
+  // Any cell link on the page opens its chart. Close with the button, a click outside, or Esc.
+  document.addEventListener("click", e => { if (e.target.dataset.cell) openCell(e.target.dataset.cell); });
+  const modal = document.getElementById("modal");
+  document.getElementById("close").onclick = () => modal.classList.remove("open");
+  modal.onclick = e => { if (e.target === modal) modal.classList.remove("open"); };
+  document.addEventListener("keydown", e => { if (e.key === "Escape") modal.classList.remove("open"); });
 }
 
-function drawMap(grid, cells) {
+// Work out which rows and which time range to show, then draw.
+function redraw() {
+  const cells = grid.cells.filter(c =>
+    (view.cells === "all" || problemIds.has(c.id) || c.id === view.selected) &&
+    (!view.vendor || c.vendor === view.vendor) &&
+    (!view.cluster || c.cluster === view.cluster));
+  const from = view.day === "2" ? DAY : 0;
+  const to = view.day === "1" ? DAY : 2 * DAY;
+  drawMap(cells, from, to);
+}
+
+function drawMap(cells, from, to) {
   const canvas = document.getElementById("map");
-  const slots = grid.cells[0].states.length;
+  const slots = to - from;
   const rowH = cells.length > 100 ? 2 : 16;               // tall rows with names, or a dense overview
   const width = canvas.parentElement.clientWidth - 28;    // inside the panel's padding
   const colW = (width - LABEL_W) / slots;
-  const height = AXIS_H + cells.length * rowH;
+  const height = AXIS_H + Math.max(cells.length, 1) * rowH;
   const dpr = window.devicePixelRatio || 1;               // keeps text sharp on high-res screens
   canvas.width = width * dpr;
   canvas.height = height * dpr;
@@ -212,44 +287,96 @@ function drawMap(grid, cells) {
   ctx.scale(dpr, dpr);
   ctx.font = "11px Consolas, monospace";
   ctx.textBaseline = "middle";
+  if (!cells.length) {
+    ctx.fillStyle = "#6b7f99";
+    ctx.fillText("No cells match these filters.", LABEL_W, AXIS_H + 8);
+  }
 
   // One row per cell, one square per 5 minutes.
   cells.forEach((cell, row) => {
     const y = AXIS_H + row * rowH;
-    for (let i = 0; i < slots; i++) {
+    for (let i = from; i < to; i++) {
       ctx.fillStyle = COLORS[cell.states[i]];
-      ctx.fillRect(LABEL_W + i * colW, y, colW + 0.5, rowH > 2 ? rowH - 3 : rowH);
+      ctx.fillRect(LABEL_W + (i - from) * colW, y, colW + 0.5, rowH > 2 ? rowH - 3 : rowH);
     }
     if (rowH > 2) {
-      ctx.fillStyle = "#d8e6f3";
+      ctx.fillStyle = cell.id === view.selected ? "#00e5ff" : "#d8e6f3";
       ctx.fillText(cell.id, 6, y + rowH / 2 - 1);
+    }
+    if (cell.id === view.selected) {                      // outline the selected cell
+      ctx.strokeStyle = "#00e5ff";
+      ctx.strokeRect(1, y - 1, width - 2, Math.max(rowH, 4));
     }
   });
 
-  // Time axis: a line and label every 3 hours, then the day names.
-  for (let i = 0; i < slots; i += 36) {
-    const x = LABEL_W + i * colW;
+  // Time axis: a line and label every 3 hours (every hour when one day is shown), then the day names.
+  const tick = slots > DAY ? 36 : 12;
+  for (let i = from; i < to; i += tick) {
+    const x = LABEL_W + (i - from) * colW;
     ctx.fillStyle = "rgba(0, 229, 255, 0.12)";
     ctx.fillRect(x, AXIS_H - 4, 1, height);
     ctx.fillStyle = "#6b7f99";
     ctx.fillText(time(grid.first_ts + i * grid.step).slice(6), x + 4, AXIS_H - 11);
   }
-  const day2 = LABEL_W + (slots / 2) * colW;
   ctx.fillStyle = "#00e5ff";
-  ctx.fillRect(day2, 0, 2, height);
-  ctx.fillText("DAY 1 · 12-07", LABEL_W + 4, 8);
-  ctx.fillText("DAY 2 · 12-08", day2 + 6, 8);
+  if (from === 0) ctx.fillText("DAY 1 · 12-07", LABEL_W + 4, 8);
+  if (to === 2 * DAY) {
+    const day2 = LABEL_W + (DAY - from) * colW;
+    if (from === 0) ctx.fillRect(day2, 0, 2, height);
+    ctx.fillText("DAY 2 · 12-08", day2 + 6, 8);
+  }
 
+  // Hover shows details, click opens the chart.
   const tip = document.getElementById("tip");
-  canvas.onmousemove = e => {
+  const pointAt = e => {
     const box = canvas.getBoundingClientRect();
-    const i = Math.floor((e.clientX - box.left - LABEL_W) / colW);
+    const i = from + Math.floor((e.clientX - box.left - LABEL_W) / colW);
     const cell = cells[Math.floor((e.clientY - box.top - AXIS_H) / rowH)];
-    if (!cell || i < 0 || i >= slots) return (tip.style.display = "none");
-    tip.innerHTML = `${cell.id} · ${cell.vendor} · ${cell.cluster}<br>${time(grid.first_ts + i * grid.step)} · ${NAMES[cell.states[i]]}`;
+    return cell && i >= from && i < to ? { cell, i } : null;
+  };
+  canvas.onmousemove = e => {
+    const p = pointAt(e);
+    if (!p) return (tip.style.display = "none");
+    tip.innerHTML = `${p.cell.id} · ${p.cell.vendor} · ${p.cell.cluster}<br>${time(grid.first_ts + p.i * grid.step)} · ${NAMES[p.cell.states[p.i]]}`;
     Object.assign(tip.style, { display: "block", left: e.clientX + 14 + "px", top: e.clientY + 14 + "px" });
   };
   canvas.onmouseleave = () => (tip.style.display = "none");
+  canvas.onclick = e => { const p = pointAt(e); if (p) openCell(p.cell.id); };
+}
+
+// Pop-up chart: one cell's traffic on day 2 against the same time of day on day 1.
+async function openCell(id) {
+  const cell = grid.cells.find(c => c.id === id);
+  const readings = await get(`/api/cell/${id}`);
+  view.selected = id;
+  redraw();
+
+  const day1 = new Array(DAY).fill(null), day2 = new Array(DAY).fill(null);
+  let total = 0;
+  for (const r of readings) {
+    const i = (r.ts - grid.first_ts) / grid.step;
+    (i < DAY ? day1 : day2)[i % DAY] = r.volume_bytes / 1e6;    // MB per 5 minutes
+    total += r.volume_bytes;
+  }
+
+  const W = 900, H = 320, L = 50, R = 10, T = 10, B = 70;      // chart size and margins
+  const max = Math.max(1, ...day1, ...day2);
+  const x = i => L + i * (W - L - R) / (DAY - 1);
+  const y = v => H - B - v / max * (H - T - B);
+  const line = (values, color, dash) => `<polyline fill="none" stroke="${color}" stroke-width="1.6"
+    ${dash ? 'stroke-dasharray="4 3"' : ""} points="${values.map((v, i) => v === null ? "" : `${x(i)},${y(v)}`).join(" ")}"/>`;
+  const strip = (offset, top, label) => `<text x="0" y="${top + 8}">${label}</text>` +
+    cell.states.slice(offset, offset + DAY).split("").map((s, i) =>
+      `<rect x="${x(i)}" y="${top}" width="${(W - L - R) / DAY + 0.5}" height="10" fill="${COLORS[s]}"/>`).join("");
+  let axis = `<text x="0" y="${T + 8}">${Math.round(max)} MB</text><text x="0" y="${H - B}">0</text>`;
+  for (let i = 0; i < DAY; i += 36) axis += `<text x="${x(i)}" y="${H - 6}">${String(i / 12).padStart(2, "0")}:00</text>`;
+
+  document.getElementById("chart").innerHTML = axis + line(day1, "#6b7f99", true) + line(day2, "#00e5ff", false) +
+    strip(0, H - B + 12, "day 1") + strip(DAY, H - B + 28, "day 2");
+  document.getElementById("modalTitle").textContent = id;
+  document.getElementById("modalInfo").textContent =
+    `${cell.vendor} · ${cell.cluster} · ${(total / 1e9).toFixed(2)} GB over 48 h · ${readings.length} clean readings`;
+  document.getElementById("modal").classList.add("open");
 }
 
 load();

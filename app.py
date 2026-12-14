@@ -48,6 +48,13 @@ def sleeping():
     return jsonify(query("SELECT * FROM sleeping ORDER BY start_ts"))
 
 
+@app.get("/api/cell/<cell_id>")
+def cell(cell_id):
+    """Every clean reading of one cell, for the traffic chart."""
+    return jsonify(query("SELECT ts, volume_bytes, rrc_conn, avail_sec FROM intervals "
+                         "WHERE cell_id = ? ORDER BY ts", (cell_id,)))
+
+
 @app.get("/api/grid")
 def grid():
     """One string per cell, one letter per 5-minute interval:
