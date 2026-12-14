@@ -1,5 +1,7 @@
 DGP1.eyJ2IjoxLCJyIjoiMjMyMDc2IiwibiI6IlN3ZW4gTGVtb3MiLCJzIjoxNzk3MjI3Njk1NjM5LCJhIjp7ImExIjoiMjczMjk2IiwiYTIiOiI2NTA2MC42MSIsImEzIjoiMTUiLCJhNCI6IjQyLjEwIiwiYTUiOiJNSDM0ODgtMyxNSDUxMjktMyxNSDU2NzAtMixNSDY1OTQtMyxNSDk2OTktMyIsImE2IjoiNjUwNjMuMTkiLCJhNyI6IjExIn0sInQiOnsiYTEiOls1NDM4ODcwLDU0NTYyODhdLCJhMiI6WzU0NjU5NDgsNTQ3NzM2N10sImEzIjpbNTQ4Mzk3MSw1NDg0NDQ4XSwiYTQiOls1NDkwOTYzLDcxMjQ2MzVdLCJhNSI6WzU1MDcxOTEsNTUwNzE5MV0sImE2IjpbNTUyOTE0MCw1NTI5MTQwXSwiYTciOls1NTMwNzAyLDU1MzA4NTBdfSwiY3IiOjM1OTYwNTIsImciOjcxMzk0NzF9.gqbmg8
 
+**Live demo:** https://thunderous-cajeta-5efeb9.netlify.app/ (a static snapshot of the final results, after the change request).
+
 # Night shift handover
 
 This project shows what happened on a 480-cell mobile network over 48 hours. It streams `kpi_5min.csv` through a pipeline with several workers, detects incidents and sleeping cells, and shows the results on a web console.
