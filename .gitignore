@@ -2,3 +2,8 @@ node_modules/
 .env
 dist/
 *.log
+__pycache__/
+.venv/
+output/
+# Your data files: made from your roll number, never commit them
+data/*.csv
