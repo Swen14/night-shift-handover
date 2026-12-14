@@ -22,6 +22,22 @@ import config
 from reference import load_cells, to_epoch
 
 
+def traffic(previous, counter):
+    """R3: traffic in one interval from the running byte counter."""
+    if previous is None:
+        return 0                        # a cell's first reading counts as zero
+    if counter < previous:
+        return counter                  # counter went down: the cell restarted
+    return counter - previous
+
+
+def prb_percent(vendor, prb):
+    """R7: always a percentage 0-100. Empty stays empty."""
+    if prb is not None and vendor in config.PRB_FRACTION_VENDORS:
+        return prb * 100
+    return prb
+
+
 class CellCleaner:
     """Cleans the rows for the cells that one worker owns."""
 
@@ -51,26 +67,12 @@ class CellCleaner:
         out = []
         for key in ready:
             seq, ts, cell, dl, prb, rrc, drops, attempts, avail = self.pending.pop(key)
-            out.append((cell, ts, avail, int(avail == 0), self._volume(cell, dl),
-                        self._prb_percent(cell, prb), rrc, drops, attempts, seq))
+            volume = traffic(self.last_counter.get(cell), dl)
+            self.last_counter[cell] = dl
+            out.append((cell, ts, avail, int(avail == 0), volume, dl,
+                        prb_percent(self.vendors.get(cell), prb), rrc, drops, attempts, seq))
         self.closed_before = max(self.closed_before, before)
         return out
-
-    def _volume(self, cell, counter):
-        """R3: traffic in this interval from the running byte counter."""
-        previous = self.last_counter.get(cell)
-        self.last_counter[cell] = counter
-        if previous is None:
-            return 0                    # first reading counts as zero
-        if counter < previous:
-            return counter              # counter went down: the cell restarted
-        return counter - previous
-
-    def _prb_percent(self, cell, prb):
-        """R7: always a percentage 0-100. Empty stays empty."""
-        if prb is not None and self.vendors.get(cell) in config.PRB_FRACTION_VENDORS:
-            return prb * 100
-        return prb
 
 
 def worker(inbox, outbox, vendors):
@@ -94,7 +96,7 @@ def open_db():
     db = sqlite3.connect(config.DB_FILE)
     db.execute("""CREATE TABLE intervals (
         cell_id TEXT, ts INTEGER, avail_sec INTEGER, down INTEGER, volume_bytes INTEGER,
-        prb_pct REAL, rrc_conn INTEGER, drop_calls INTEGER, call_attempts INTEGER,
+        dl_bytes_total INTEGER, prb_pct REAL, rrc_conn INTEGER, drop_calls INTEGER, call_attempts INTEGER,
         ingest_seq INTEGER, PRIMARY KEY (cell_id, ts))""")
     return db
 
@@ -115,7 +117,7 @@ def run(workers):
     def save(message):
         nonlocal received, rows_out, too_late
         final_rows, late = message
-        db.executemany("INSERT INTO intervals VALUES (?,?,?,?,?,?,?,?,?,?)", final_rows)
+        db.executemany("INSERT INTO intervals VALUES (?,?,?,?,?,?,?,?,?,?,?)", final_rows)
         received += 1
         rows_out += len(final_rows)
         too_late += late

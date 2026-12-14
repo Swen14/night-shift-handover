@@ -30,15 +30,18 @@ This project shows what happened on a 480-cell mobile network over 48 hours. It 
 
 You need Python 3.11 or newer.
 
-1. Put your own `kpi_5min.csv`, `cells.csv` and `maintenance.csv` into the `data/` folder. They are not in the repository, because they are made from your roll number.
+1. Put your own `kpi_5min.csv`, `cells.csv`, `maintenance.csv` and `kpi_late.csv` into the `data/` folder. They are not in the repository, because they are made from your roll number.
 2. Run these commands:
 
 ```
 pip install -r requirements.txt
 python pipeline.py --workers 4      # stream and clean the feed -> output/handover.db
+python apply_late.py                # change request: merge kpi_late.csv (only touches changed cells)
 python detect.py                    # incidents + sleeping cells, prints the answers
 python app.py                       # console at http://localhost:5000
 ```
+
+To see the numbers from before the change request, skip `apply_late.py` and set `MIN_DOWN_INTERVALS = 2` in `config.py`.
 
 ## How it works
 
@@ -47,6 +50,7 @@ python app.py                       # console at http://localhost:5000
 | `config.py` | Every rule value in one place: buffer, GB size, incident length, IST offset, sleeping thresholds. |
 | `reference.py` | Loads `cells.csv`, and `maintenance.csv` with its IST times converted to UTC. |
 | `pipeline.py` | **Pipeline.** Reads the CSV one row at a time with `csv.reader`, so the whole file is never in memory. Each row goes to a worker process chosen by a hash of `cell_id`, so every reading of a cell goes to the same worker. Each worker keeps rows in a buffer for 2 hours (R2), keeps the highest `ingest_seq` per cell and interval (R1), and then, in time order, turns the running byte counter into per-interval volume (R3) and makes PRB a 0–100 percentage (R7). The main process saves the final rows into SQLite. |
+| `apply_late.py` | **Change request.** Merges `kpi_late.csv` into the clean table and works out traffic again, but only for the cells it changed. It does not re-read the main feed. |
 | `detect.py` | **Detection.** Finds incidents (R4–R6) and sleeping cells, saves them, and prints the answers. |
 | `app.py` and `static/index.html` | **Console.** A Flask JSON API and one plain HTML/JS page with no framework and no login. |
 
@@ -61,8 +65,10 @@ python app.py                       # console at http://localhost:5000
 | A3 Unplanned incidents | 15 (plus 8 planned, out of 9 approved windows) |
 | A4 Mean PRB | 42.10 % |
 | A5 Sleeping cells | MH3488-3, MH5129-3, MH5670-2, MH6594-3, MH9699-3 |
+| A6 Total traffic after the change | 65,063.19 GB |
+| A7 Unplanned incidents after the change | 11 (plus 8 planned) |
 
-I checked A1, A2 and A4 with a second, independent script that loads everything into memory with no workers. It gave the same numbers.
+I checked A1, A2, A4, A6 and A7 with a second, independent script that loads everything into memory with no workers and shares no code with the pipeline. It gave the same numbers.
 
 ## What I found wrong in the dictionary
 
@@ -117,4 +123,15 @@ Three runs each, on a 12-core laptop, timing from opening the file to the last r
 
 ## Change request
 
-All rule values live in `config.py`, so a change to the rules is normally a one-line edit. Then rerun `pipeline.py` and `detect.py`.
+The change request had two parts:
+
+1. **Late rows.** A collector was offline and later sent 100 rows, all more than 2 hours late. `apply_late.py` merges them without re-reading the 278,000-row feed:
+   - For each late row, it looks up that cell and interval in the clean table. R1 still applies: the row goes in only if it **fills a gap** (72 rows) or has a **higher `ingest_seq`** (28 rows). None were ignored.
+   - A row added in the middle changes the traffic of the next interval too, so traffic is worked out again in time order, **only for the 34 cells that changed**. It uses the same `traffic()` function as the pipeline, so the rule lives in one place. This is why the clean table now also stores the raw `dl_bytes_total` counter.
+2. **New rule.** An incident now needs **3** down intervals in a row. This was a one-line edit in `config.py` (`MIN_DOWN_INTERVALS = 3`).
+
+**What changed:**
+- Readings: 273,296 → **273,368** (72 gaps filled).
+- Traffic: 65,060.61 → **65,063.19 GB**. Some of the extra traffic comes from MH1706's counter restarting after its outage.
+- Unplanned incidents: 15 → **11**. The 3-interval rule removes 5 short (2-interval) incidents. The late rows add **one new incident: the whole MH1706 site was down from 08:55 to 09:30 UTC on 12-08**. We could not see it before, because that collector's rows were missing.
+- Sleeping cells and mean PRB did not change.

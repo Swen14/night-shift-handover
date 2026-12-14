@@ -124,7 +124,7 @@
   <div class="cards" id="cards"></div>
 
   <h2><em>01</em>Incidents</h2>
-  <div class="hint">2+ down intervals in a row (avail_sec = 0). Overlapping incidents on one site count as one.
+  <div class="hint"><span id="minDown">3</span>+ down intervals in a row (avail_sec = 0). Overlapping incidents on one site count as one.
     Planned = fully inside an approved maintenance window.
     <label><input type="checkbox" id="onlyUnplanned"> Only unplanned</label></div>
   <div class="panel"><table><thead><tr><th>Site</th><th>Start</th><th>End</th><th>Min</th><th>Cells</th>
@@ -201,6 +201,7 @@ async function load() {
 }
 
 function showCards(s) {
+  document.getElementById("minDown").textContent = s.min_down;      // incident rule, from config.py
   const cards = [
     ["Clean readings", s.clean_readings.toLocaleString(), ""],
     ["Total traffic", s.total_gb.toLocaleString() + " <small>GB</small>", ""],

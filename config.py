@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 KPI_FILE = ROOT / "data" / "kpi_5min.csv"
+LATE_FILE = ROOT / "data" / "kpi_late.csv"     # change request: rows a collector held back
 CELLS_FILE = ROOT / "data" / "cells.csv"
 MAINTENANCE_FILE = ROOT / "data" / "maintenance.csv"
 DB_FILE = ROOT / "output" / "handover.db"
@@ -11,7 +12,7 @@ DB_FILE = ROOT / "output" / "handover.db"
 INTERVAL_SEC = 300                      # one reading every 5 minutes
 LATE_BUFFER_SEC = 2 * 3600              # R2: a row arrives at most 2 hours late
 BYTES_PER_GB = 1_000_000_000            # R3
-MIN_DOWN_INTERVALS = 2                  # R5: 2+ down intervals in a row = incident
+MIN_DOWN_INTERVALS = 3                  # R5: 3+ down intervals in a row = incident (change request; was 2)
 MAINTENANCE_UTC_OFFSET = timedelta(hours=5, minutes=30)  # maintenance.csv is in IST
 PRB_FRACTION_VENDORS = {"CHARLIE"}      # R7: the data shows CHARLIE sends PRB as 0-1
 

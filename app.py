@@ -35,6 +35,7 @@ def summary():
                    mean_prb=round(totals["mean_prb"], 2),
                    unplanned=kinds.get("unplanned", 0),
                    planned=kinds.get("planned", 0),
+                   min_down=config.MIN_DOWN_INTERVALS,
                    sleeping=[r["cell_id"] for r in query("SELECT DISTINCT cell_id FROM sleeping ORDER BY cell_id")])
 
 
