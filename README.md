@@ -4,6 +4,20 @@ RECEIPT-GOES-HERE
 
 This project shows what happened on a 480-cell mobile network over 48 hours. It streams `kpi_5min.csv` through a pipeline with several workers, detects incidents and sleeping cells, and shows the results on a web console.
 
+## The console
+
+**Overview.** The answers, then every incident marked planned or unplanned.
+
+![Console overview](docs/overview.png)
+
+**Sleeping-cell suspects, with evidence.** Each suspect is fully available but carried 0 GB with 0 users, while the same cell at the same time on day 1 carried 7–22 GB.
+
+![Sleeping-cell suspects](docs/sleeping.png)
+
+**Map of cells over time.** One row per cell, read left to right through the 48 hours. By default it shows only the 54 cells that had a problem: red is down, purple is sleeping, black is decommissioned. A toggle shows all 480 cells, and hovering shows the cell, vendor, cluster, time and state.
+
+![Map of cells over time](docs/map.png)
+
 ## How to run
 
 You need Python 3.11 or newer.
@@ -88,7 +102,7 @@ Three runs each, on a 12-core laptop, timing from opening the file to the last r
 
 ## What I cut
 
-- **No geographic map.** `cells.csv` has no coordinates, so the "map" is a grid of cells over time: one row per cell and one square per 5 minutes.
+- **No geographic map.** `cells.csv` has no coordinates, so the "map" is a grid of cells over time: one row per cell and one square per 5 minutes. It opens on the cells with problems, because 480 rows at once are hard to read.
 - **No live streaming to the browser.** The pipeline processes the file as a feed, and the console reads the final results.
 - **SQLite instead of a database server**, to keep setup to one `pip install`.
 - **The sleeping-cell method only checks day 2**, because day 1 is the baseline and the brief says the planted cells are on day 2.

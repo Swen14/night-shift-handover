@@ -73,12 +73,17 @@
   .zero { color: var(--red); }
 
   /* Map */
-  .legend { font: 12px var(--mono); color: var(--muted); margin-bottom: 12px; }
+  .maptools { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .toggle button { font: 12px var(--mono); letter-spacing: 0.08em; padding: 6px 12px; cursor: pointer;
+                   color: var(--muted); background: transparent; border: 1px solid var(--line); }
+  .toggle button.on { color: var(--bg); background: var(--cyan); border-color: var(--cyan);
+                      box-shadow: 0 0 12px rgba(0, 229, 255, 0.5); }
+  .legend { font: 12px var(--mono); color: var(--muted); }
   .legend span { display: inline-block; margin-right: 16px; }
   .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px;
               border-radius: 2px; }
   #mapWrap { padding: 14px; }
-  #map { display: block; width: 100%; image-rendering: pixelated; cursor: crosshair; }
+  #map { display: block; cursor: crosshair; }
   #tip { position: fixed; pointer-events: none; display: none; padding: 6px 10px; font: 12px var(--mono);
          background: rgba(5, 7, 13, 0.95); border: 1px solid var(--cyan); border-radius: 4px;
          box-shadow: 0 0 14px rgba(0, 229, 255, 0.4); }
@@ -104,16 +109,20 @@
   <div class="panel"><table><thead><tr><th>Site</th><th>Start</th><th>End</th><th>Min</th><th>Cells</th>
     <th>Type</th><th>Ticket</th></tr></thead><tbody id="incidents"></tbody></table></div>
 
-  <h2><em>02</em>Sleeping-cell suspects</h2>
+  <h2 id="suspects"><em>02</em>Sleeping-cell suspects</h2>
   <div class="hint">Available, but carried almost nothing at a time when the same cell had real traffic at the same time on day 1.</div>
   <div class="panel"><table><thead><tr><th>Cell</th><th>From</th><th>To</th><th>Avail</th><th>Traffic now</th>
     <th>Same time day 1</th><th>Users now</th><th>Users day 1</th></tr></thead><tbody id="sleeping"></tbody></table></div>
 
-  <h2><em>03</em>Map of all cells over time</h2>
-  <div class="legend" id="legend"></div>
+  <h2 id="map-section"><em>03</em>Map of cells over time</h2>
+  <div class="hint">Each row is one cell, read left to right through the 48 hours. Hover for details.</div>
+  <div class="maptools">
+    <div class="legend" id="legend"></div>
+    <div class="toggle">
+      <button id="showProblems" class="on">Cells with problems</button><button id="showAll">All 480 cells</button>
+    </div>
+  </div>
   <div class="panel" id="mapWrap"><canvas id="map"></canvas></div>
-  <div class="hint" style="margin-top:8px">One row per cell (grouped by cluster), one column per 5 minutes.
-    The bright line marks the start of day 2. Hover for details.</div>
   <div id="tip"></div>
 </main>
 
@@ -121,7 +130,7 @@
 // Healthy cells are dim so that problems stand out.
 const COLORS = { u: "#0b3b3f", p: "#ffb547", d: "#ff3d6e", s: "#b26bff", m: "#1a2233", x: "#000000" };
 const NAMES = { u: "up", p: "partly up", d: "down", s: "sleeping", m: "missing row", x: "decommissioned" };
-const PX = 2;                                   // size of one square on the map
+const LABEL_W = 92, AXIS_H = 34;                // room on the map for cell names and the time axis
 
 const time = ts => new Date(ts * 1000).toISOString().slice(5, 16).replace("T", " ");
 const get = url => fetch(url).then(r => r.json());
@@ -133,7 +142,7 @@ async function load() {
   showIncidents(incidents);
   showSleeping(sleeping);
   showLegend();
-  drawMap(grid);
+  setupMap(grid, incidents, sleeping);
 }
 
 function showCards(s) {
@@ -172,28 +181,70 @@ function showLegend() {
     `<span><i style="background:${COLORS[k]};box-shadow:0 0 6px ${COLORS[k]}"></i>${NAMES[k]}</span>`).join("");
 }
 
-function drawMap(grid) {
+// The map starts with only the cells that had a problem, so it is easy to read.
+function setupMap(grid, incidents, sleeping) {
+  const flagged = new Set([...incidents.flatMap(r => r.cells.split(",")), ...sleeping.map(r => r.cell_id)]);
+  const problems = grid.cells.filter(c => flagged.has(c.id) || c.states.includes("x"));
+  const views = { showProblems: problems, showAll: grid.cells };
+  document.getElementById("showProblems").textContent = `Cells with problems (${problems.length})`;
+  for (const id in views) {
+    document.getElementById(id).onclick = () => {
+      document.querySelectorAll(".toggle button").forEach(b => b.classList.toggle("on", b.id === id));
+      drawMap(grid, views[id]);
+    };
+  }
+  drawMap(grid, problems);
+}
+
+function drawMap(grid, cells) {
   const canvas = document.getElementById("map");
   const slots = grid.cells[0].states.length;
-  canvas.width = slots * PX;
-  canvas.height = grid.cells.length * PX;
+  const rowH = cells.length > 100 ? 2 : 16;               // tall rows with names, or a dense overview
+  const width = canvas.parentElement.clientWidth - 28;    // inside the panel's padding
+  const colW = (width - LABEL_W) / slots;
+  const height = AXIS_H + cells.length * rowH;
+  const dpr = window.devicePixelRatio || 1;               // keeps text sharp on high-res screens
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  canvas.style.width = width + "px";
+  canvas.style.height = height + "px";
   const ctx = canvas.getContext("2d");
-  grid.cells.forEach((cell, row) => {
+  ctx.scale(dpr, dpr);
+  ctx.font = "11px Consolas, monospace";
+  ctx.textBaseline = "middle";
+
+  // One row per cell, one square per 5 minutes.
+  cells.forEach((cell, row) => {
+    const y = AXIS_H + row * rowH;
     for (let i = 0; i < slots; i++) {
       ctx.fillStyle = COLORS[cell.states[i]];
-      ctx.fillRect(i * PX, row * PX, PX, PX);
+      ctx.fillRect(LABEL_W + i * colW, y, colW + 0.5, rowH > 2 ? rowH - 3 : rowH);
+    }
+    if (rowH > 2) {
+      ctx.fillStyle = "#d8e6f3";
+      ctx.fillText(cell.id, 6, y + rowH / 2 - 1);
     }
   });
+
+  // Time axis: a line and label every 3 hours, then the day names.
+  for (let i = 0; i < slots; i += 36) {
+    const x = LABEL_W + i * colW;
+    ctx.fillStyle = "rgba(0, 229, 255, 0.12)";
+    ctx.fillRect(x, AXIS_H - 4, 1, height);
+    ctx.fillStyle = "#6b7f99";
+    ctx.fillText(time(grid.first_ts + i * grid.step).slice(6), x + 4, AXIS_H - 11);
+  }
+  const day2 = LABEL_W + (slots / 2) * colW;
   ctx.fillStyle = "#00e5ff";
-  ctx.fillRect((slots / 2) * PX, 0, 1, canvas.height);      // start of day 2
+  ctx.fillRect(day2, 0, 2, height);
+  ctx.fillText("DAY 1 · 12-07", LABEL_W + 4, 8);
+  ctx.fillText("DAY 2 · 12-08", day2 + 6, 8);
 
   const tip = document.getElementById("tip");
   canvas.onmousemove = e => {
     const box = canvas.getBoundingClientRect();
-    const scale = canvas.width / box.width;               // the map is stretched to fit the page
-    const i = Math.floor((e.clientX - box.left) * scale / PX);
-    const row = Math.floor((e.clientY - box.top) * scale / PX);
-    const cell = grid.cells[row];
+    const i = Math.floor((e.clientX - box.left - LABEL_W) / colW);
+    const cell = cells[Math.floor((e.clientY - box.top - AXIS_H) / rowH)];
     if (!cell || i < 0 || i >= slots) return (tip.style.display = "none");
     tip.innerHTML = `${cell.id} · ${cell.vendor} · ${cell.cluster}<br>${time(grid.first_ts + i * grid.step)} · ${NAMES[cell.states[i]]}`;
     Object.assign(tip.style, { display: "block", left: e.clientX + 14 + "px", top: e.clientY + 14 + "px" });
