@@ -303,9 +303,17 @@ function drawMap(cells, from, to) {
       ctx.fillStyle = cell.id === view.selected ? "#00e5ff" : "#d8e6f3";
       ctx.fillText(cell.id, 6, y + rowH / 2 - 1);
     }
-    if (cell.id === view.selected) {                      // outline the selected cell
+    if (cell.id === view.selected) {                      // mark the selected cell
       ctx.strokeStyle = "#00e5ff";
-      ctx.strokeRect(1, y - 1, width - 2, Math.max(rowH, 4));
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, y - 2, width - 2, rowH + 2);
+      if (rowH === 2) {                                   // dense view: rows are tiny, so add its name
+        ctx.fillStyle = "#05070d";
+        ctx.fillRect(2, y - 9, LABEL_W - 6, 20);
+        ctx.strokeRect(2, y - 9, LABEL_W - 6, 20);
+        ctx.fillStyle = "#00e5ff";
+        ctx.fillText(cell.id, 8, y + 1);
+      }
     }
   });
 
