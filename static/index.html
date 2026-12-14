@@ -4,61 +4,122 @@
 <meta charset="utf-8">
 <title>Night shift handover</title>
 <style>
-  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #0d1117; color: #e6edf3; }
-  main { max-width: 1240px; margin: 0 auto; padding: 24px; }
-  h1 { margin: 0 0 4px; font-size: 24px; }
-  h2 { font-size: 17px; margin: 32px 0 8px; }
-  .muted { color: #8b949e; }
-  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 16px; }
-  .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 12px 14px; }
-  .card b { display: block; font-size: 22px; }
-  table { width: 100%; border-collapse: collapse; background: #161b22; border: 1px solid #30363d; }
-  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #21262d; }
-  th { color: #8b949e; font-weight: 600; }
-  .tag { padding: 1px 8px; border-radius: 10px; font-size: 12px; }
-  .unplanned { background: #5a1d1d; color: #ffa198; }
-  .planned { background: #1f3a29; color: #7ee787; }
-  .legend span { display: inline-block; margin-right: 14px; }
-  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; vertical-align: middle; }
-  #mapWrap { position: relative; overflow-x: auto; background: #161b22; border: 1px solid #30363d; padding: 8px; }
-  #tip { position: fixed; pointer-events: none; background: #000; border: 1px solid #30363d;
-         padding: 4px 8px; border-radius: 4px; font-size: 12px; display: none; }
-  label { margin-left: 12px; }
+  :root {
+    --bg: #05070d; --panel: rgba(13, 22, 38, 0.72); --line: rgba(0, 229, 255, 0.18);
+    --text: #d8e6f3; --muted: #6b7f99; --cyan: #00e5ff; --red: #ff3d6e; --green: #22f5a8;
+    --violet: #b26bff; --amber: #ffb547;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--text); font: 14px/1.5 "Segoe UI", system-ui, sans-serif;
+    background:
+      radial-gradient(ellipse at top, rgba(0, 229, 255, 0.10), transparent 60%),
+      linear-gradient(rgba(0, 229, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px,
+      linear-gradient(90deg, rgba(0, 229, 255, 0.04) 1px, transparent 1px) 0 0 / 40px 40px,
+      var(--bg);
+    min-height: 100vh;
+  }
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 60px; }
+
+  /* Header */
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
+           border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+  .eyebrow { font: 12px var(--mono); letter-spacing: 0.25em; color: var(--cyan); text-transform: uppercase; }
+  h1 { margin: 4px 0 2px; font-size: 30px; letter-spacing: 0.04em; text-transform: uppercase;
+       text-shadow: 0 0 18px rgba(0, 229, 255, 0.45); }
+  .muted { color: var(--muted); }
+  .status { font: 12px var(--mono); color: var(--green); white-space: nowrap; }
+  .status::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+                    margin-right: 8px; background: var(--green); box-shadow: 0 0 10px var(--green);
+                    animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+
+  /* Panels */
+  .panel { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+           backdrop-filter: blur(6px); box-shadow: 0 0 30px rgba(0, 229, 255, 0.05) inset; }
+  .panel::before, .panel::after { content: ""; position: absolute; width: 14px; height: 14px;
+           border: 2px solid var(--cyan); opacity: 0.8; }
+  .panel::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+  .panel::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+
+  /* Answer cards */
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 22px; }
+  .card { padding: 14px 16px; }
+  .card span { font: 11px var(--mono); letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+  .card b { display: block; margin-top: 6px; font: 600 26px var(--mono); color: var(--cyan);
+            text-shadow: 0 0 14px currentColor; }
+  .card small { font-size: 12px; color: var(--muted); text-shadow: none; }
+  .card.alert b { color: var(--red); }
+  .card.sleep b { color: var(--violet); }
+
+  /* Sections */
+  h2 { margin: 38px 0 6px; font: 600 14px var(--mono); letter-spacing: 0.2em; text-transform: uppercase; }
+  h2 em { font-style: normal; color: var(--cyan); margin-right: 10px; }
+  .hint { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid rgba(0, 229, 255, 0.07); }
+  th { font: 11px var(--mono); letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); }
+  td { font-family: var(--mono); font-size: 13px; }
+  tbody tr:hover { background: rgba(0, 229, 255, 0.06); }
+  .tag { padding: 2px 10px; border-radius: 3px; font-size: 11px; letter-spacing: 0.1em;
+         text-transform: uppercase; border: 1px solid currentColor; }
+  .unplanned { color: var(--red); box-shadow: 0 0 8px rgba(255, 61, 110, 0.35); }
+  .planned { color: var(--green); }
+  label { margin-left: 14px; color: var(--text); cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--cyan); }
+  .zero { color: var(--red); }
+
+  /* Map */
+  .legend { font: 12px var(--mono); color: var(--muted); margin-bottom: 12px; }
+  .legend span { display: inline-block; margin-right: 16px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px;
+              border-radius: 2px; }
+  #mapWrap { padding: 14px; }
+  #map { display: block; width: 100%; image-rendering: pixelated; cursor: crosshair; }
+  #tip { position: fixed; pointer-events: none; display: none; padding: 6px 10px; font: 12px var(--mono);
+         background: rgba(5, 7, 13, 0.95); border: 1px solid var(--cyan); border-radius: 4px;
+         box-shadow: 0 0 14px rgba(0, 229, 255, 0.4); }
 </style>
 </head>
 <body>
 <main>
-  <h1>Night shift handover</h1>
-  <div class="muted">What happened on the network, 2026-12-07 00:00 to 2026-12-09 00:00 UTC. All times are UTC.</div>
+  <header>
+    <div>
+      <div class="eyebrow">Network Operations Centre // Shift Report</div>
+      <h1>Night shift handover</h1>
+      <div class="muted">480 cells · 2026-12-07 00:00 → 2026-12-09 00:00 UTC · all times UTC</div>
+    </div>
+    <div class="status">PIPELINE COMPLETE</div>
+  </header>
 
   <div class="cards" id="cards"></div>
 
-  <h2>Incidents</h2>
-  <div class="muted">2+ down intervals in a row (avail_sec = 0). Overlapping incidents on one site count as one.
+  <h2><em>01</em>Incidents</h2>
+  <div class="hint">2+ down intervals in a row (avail_sec = 0). Overlapping incidents on one site count as one.
     Planned = fully inside an approved maintenance window.
     <label><input type="checkbox" id="onlyUnplanned"> Only unplanned</label></div>
-  <table><thead><tr><th>Site</th><th>Start</th><th>End</th><th>Minutes</th><th>Cells</th><th>Type</th><th>Ticket</th></tr></thead>
-    <tbody id="incidents"></tbody></table>
+  <div class="panel"><table><thead><tr><th>Site</th><th>Start</th><th>End</th><th>Min</th><th>Cells</th>
+    <th>Type</th><th>Ticket</th></tr></thead><tbody id="incidents"></tbody></table></div>
 
-  <h2>Sleeping-cell suspects</h2>
-  <div class="muted">Available, but carried almost nothing at a time when the same cell had real traffic at the same time on day 1.</div>
-  <table><thead><tr><th>Cell</th><th>From</th><th>To</th><th>Availability</th><th>Traffic now</th>
-    <th>Same time day 1</th><th>Users now</th><th>Users day 1</th></tr></thead>
-    <tbody id="sleeping"></tbody></table>
+  <h2><em>02</em>Sleeping-cell suspects</h2>
+  <div class="hint">Available, but carried almost nothing at a time when the same cell had real traffic at the same time on day 1.</div>
+  <div class="panel"><table><thead><tr><th>Cell</th><th>From</th><th>To</th><th>Avail</th><th>Traffic now</th>
+    <th>Same time day 1</th><th>Users now</th><th>Users day 1</th></tr></thead><tbody id="sleeping"></tbody></table></div>
 
-  <h2>Map of all cells over time</h2>
-  <div class="legend muted">
-    <span><i style="background:#2ea043"></i>up</span><span><i style="background:#d29922"></i>partly up</span>
-    <span><i style="background:#f85149"></i>down</span><span><i style="background:#a371f7"></i>sleeping</span>
-    <span><i style="background:#484f58"></i>missing row</span><span><i style="background:#000"></i>decommissioned</span>
-    One row per cell (grouped by cluster), one column per 5 minutes. White line = start of day 2. Hover for details.
-  </div>
-  <div id="mapWrap"><canvas id="map"></canvas></div>
+  <h2><em>03</em>Map of all cells over time</h2>
+  <div class="legend" id="legend"></div>
+  <div class="panel" id="mapWrap"><canvas id="map"></canvas></div>
+  <div class="hint" style="margin-top:8px">One row per cell (grouped by cluster), one column per 5 minutes.
+    The bright line marks the start of day 2. Hover for details.</div>
   <div id="tip"></div>
 </main>
 
 <script>
-const COLORS = { u: "#2ea043", p: "#d29922", d: "#f85149", s: "#a371f7", m: "#484f58", x: "#000000" };
+// Healthy cells are dim so that problems stand out.
+const COLORS = { u: "#0b3b3f", p: "#ffb547", d: "#ff3d6e", s: "#b26bff", m: "#1a2233", x: "#000000" };
 const NAMES = { u: "up", p: "partly up", d: "down", s: "sleeping", m: "missing row", x: "decommissioned" };
 const PX = 2;                                   // size of one square on the map
 
@@ -71,15 +132,19 @@ async function load() {
   showCards(summary);
   showIncidents(incidents);
   showSleeping(sleeping);
+  showLegend();
   drawMap(grid);
 }
 
 function showCards(s) {
-  const cards = [["Clean readings", s.clean_readings.toLocaleString()], ["Total traffic", s.total_gb.toLocaleString() + " GB"],
-    ["Unplanned incidents", `${s.unplanned} <small class="muted">(+${s.planned} planned)</small>`],
-    ["Mean PRB", s.mean_prb.toFixed(2) + " %"], ["Sleeping cells", s.sleeping.length]];
-  document.getElementById("cards").innerHTML =
-    cards.map(([label, value]) => `<div class="card"><span class="muted">${label}</span><b>${value}</b></div>`).join("");
+  const cards = [
+    ["Clean readings", s.clean_readings.toLocaleString(), ""],
+    ["Total traffic", s.total_gb.toLocaleString() + " <small>GB</small>", ""],
+    ["Unplanned incidents", `${s.unplanned} <small>+${s.planned} planned</small>`, "alert"],
+    ["Mean PRB", s.mean_prb.toFixed(2) + " <small>%</small>", ""],
+    ["Sleeping cells", s.sleeping.length, "sleep"]];
+  document.getElementById("cards").innerHTML = cards.map(([label, value, kind]) =>
+    `<div class="panel card ${kind}"><span>${label}</span><b>${value}</b></div>`).join("");
 }
 
 function showIncidents(rows) {
@@ -89,7 +154,7 @@ function showIncidents(rows) {
       .filter(r => !box.checked || r.kind === "unplanned")
       .map(r => `<tr><td>${r.site_id}</td><td>${time(r.start_ts)}</td><td>${time(r.end_ts)}</td>
         <td>${(r.end_ts - r.start_ts) / 60}</td><td>${r.cells.replaceAll(",", ", ")}</td>
-        <td><span class="tag ${r.kind}">${r.kind}</span></td><td>${r.ticket || ""}</td></tr>`).join("");
+        <td><span class="tag ${r.kind}">${r.kind}</span></td><td>${r.ticket || "—"}</td></tr>`).join("");
   };
   box.onchange = render;
   render();
@@ -97,9 +162,14 @@ function showIncidents(rows) {
 
 function showSleeping(rows) {
   document.getElementById("sleeping").innerHTML = rows.map(r => `<tr><td>${r.cell_id}</td>
-    <td>${time(r.start_ts)}</td><td>${time(r.end_ts)}</td><td>${Math.round(r.avg_avail_sec / 3)} %</td>
-    <td>${r.gb_today.toFixed(2)} GB</td><td>${r.gb_day1.toFixed(2)} GB</td>
-    <td>${r.users_today.toFixed(1)}</td><td>${r.users_day1.toFixed(1)}</td></tr>`).join("");
+    <td>${time(r.start_ts)}</td><td>${time(r.end_ts)}</td><td>${Math.round(r.avg_avail_sec / 3)}%</td>
+    <td class="zero">${r.gb_today.toFixed(2)} GB</td><td>${r.gb_day1.toFixed(2)} GB</td>
+    <td class="zero">${r.users_today.toFixed(1)}</td><td>${r.users_day1.toFixed(1)}</td></tr>`).join("");
+}
+
+function showLegend() {
+  document.getElementById("legend").innerHTML = Object.keys(NAMES).map(k =>
+    `<span><i style="background:${COLORS[k]};box-shadow:0 0 6px ${COLORS[k]}"></i>${NAMES[k]}</span>`).join("");
 }
 
 function drawMap(grid) {
@@ -114,17 +184,19 @@ function drawMap(grid) {
       ctx.fillRect(i * PX, row * PX, PX, PX);
     }
   });
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#00e5ff";
   ctx.fillRect((slots / 2) * PX, 0, 1, canvas.height);      // start of day 2
 
   const tip = document.getElementById("tip");
   canvas.onmousemove = e => {
     const box = canvas.getBoundingClientRect();
-    const i = Math.floor((e.clientX - box.left) / PX), row = Math.floor((e.clientY - box.top) / PX);
+    const scale = canvas.width / box.width;               // the map is stretched to fit the page
+    const i = Math.floor((e.clientX - box.left) * scale / PX);
+    const row = Math.floor((e.clientY - box.top) * scale / PX);
     const cell = grid.cells[row];
     if (!cell || i < 0 || i >= slots) return (tip.style.display = "none");
     tip.innerHTML = `${cell.id} · ${cell.vendor} · ${cell.cluster}<br>${time(grid.first_ts + i * grid.step)} · ${NAMES[cell.states[i]]}`;
-    Object.assign(tip.style, { display: "block", left: e.clientX + 12 + "px", top: e.clientY + 12 + "px" });
+    Object.assign(tip.style, { display: "block", left: e.clientX + 14 + "px", top: e.clientY + 14 + "px" });
   };
   canvas.onmouseleave = () => (tip.style.display = "none");
 }
